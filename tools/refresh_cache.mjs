@@ -37,9 +37,16 @@ if (!generator) {
   process.exit(1);
 }
 
+const rootEntries = new Set(fs.readdirSync(REPO_ROOT));
 const srcDirs = SRC_CANDIDATES.filter((dir) => {
-  const full = path.join(REPO_ROOT, dir);
-  return fs.existsSync(full) && fs.statSync(full).isDirectory();
+  if (!rootEntries.has(dir)) {
+    return false;
+  }
+  try {
+    return fs.statSync(path.join(REPO_ROOT, dir)).isDirectory();
+  } catch {
+    return false;
+  }
 });
 
 const args = [

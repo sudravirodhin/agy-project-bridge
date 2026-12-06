@@ -114,24 +114,66 @@ function uniqueBackupDir(backupRoot, baseName) {
 }
 
 /**
+ * Moves entries inside a locked directory (e.g. Windows CWD lock held by a
+ * running MCP server process) into `dstDir` without ever calling `rm` / `unlink`.
+ * @param {string} srcDir
+ * @param {string} dstDir
+ * @param {typeof fs.renameSync} [renameFn]
+ */
+function moveDirContentsSafely(srcDir, dstDir, renameFn = fs.renameSync) {
+  fs.mkdirSync(dstDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const from = path.join(srcDir, entry.name);
+    const to = path.join(dstDir, entry.name);
+    try {
+      renameFn(from, to);
+    } catch (err) {
+      const code = /** @type {{ code?: string }} */ (err)?.code;
+      if ((code === 'EBUSY' || code === 'EPERM') && entry.isDirectory()) {
+        moveDirContentsSafely(from, to, renameFn);
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
+/**
  * Moves prior installation into `backupRoot` without ever calling `rm` / `unlink`.
+ * Falls back to moving directory contents when the directory itself is locked
+ * (`EBUSY` / `EPERM`, e.g. Windows CWD lock held by an active MCP server).
  * @param {string} destDir
  * @param {string} backupDir
+ * @param {typeof fs.renameSync} [renameFn]
  */
-function backupExistingDirSafely(destDir, backupDir) {
+export function backupExistingDirSafely(destDir, backupDir, renameFn = fs.renameSync) {
   fs.mkdirSync(path.dirname(backupDir), { recursive: true });
+  const fallbackSameMount = () =>
+    uniqueBackupDir(path.dirname(destDir), `.${PLUGIN_ID}-backup-${formatUtcTimestamp()}`);
+
+  const moveWithLockFallback = (targetBackup) => {
+    try {
+      renameFn(destDir, targetBackup);
+      return targetBackup;
+    } catch (err) {
+      const code = /** @type {{ code?: string }} */ (err)?.code;
+      if (code === 'EBUSY' || code === 'EPERM') {
+        moveDirContentsSafely(destDir, targetBackup, renameFn);
+        return targetBackup;
+      }
+      throw err;
+    }
+  };
+
   try {
-    fs.renameSync(destDir, backupDir);
+    return moveWithLockFallback(backupDir);
   } catch (err) {
     const code = /** @type {{ code?: string }} */ (err)?.code;
     if (code === 'EXDEV') {
-      const sameMountBackup = uniqueBackupDir(path.dirname(destDir), `.${PLUGIN_ID}-backup-${formatUtcTimestamp()}`);
-      fs.renameSync(destDir, sameMountBackup);
-      return sameMountBackup;
+      return moveWithLockFallback(fallbackSameMount());
     }
     throw err;
   }
-  return backupDir;
 }
 
 /**

@@ -17,7 +17,7 @@ import {
   normalizeFsPath,
   resolveProjectFromWorkspaces,
 } from '../scripts/bridge_core.mjs';
-import { installPlugin, quoteNodeCommand } from '../scripts/install.mjs';
+import { backupExistingDirSafely, installPlugin, quoteNodeCommand } from '../scripts/install.mjs';
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(TESTS_DIR, '..');
@@ -737,6 +737,41 @@ test('install.mjs dry-run, zero-rm backup, policy preservation, and --node quoti
     const installedMcp = JSON.parse(fs.readFileSync(path.join(destDir, 'mcp_config.json'), 'utf8'));
     assert.equal(installedMcp.mcpServers.bridge.command, winNode);
     assert.deepEqual(installedMcp.mcpServers.bridge.args, ['${PLUGIN_ROOT}/scripts/mcp_server.mjs']);
+  } finally {
+    fs.rmSync(env.root, { recursive: true, force: true });
+  }
+});
+
+test('backupExistingDirSafely falls back to zero-rm child moves when directory is EBUSY', () => {
+  const env = makeTempEnv();
+  const destDir = path.join(env.root, 'installed-plugin');
+  const backupDir = path.join(env.root, 'backups', 'bridge-locked');
+
+  try {
+    fs.mkdirSync(path.join(destDir, 'scripts'), { recursive: true });
+    fs.mkdirSync(path.join(destDir, 'nested'), { recursive: true });
+    fs.writeFileSync(path.join(destDir, 'old-sentinel.txt'), 'top', 'utf8');
+    fs.writeFileSync(path.join(destDir, 'scripts', 'legacy.txt'), 'inner', 'utf8');
+    fs.writeFileSync(path.join(destDir, 'nested', 'sub.txt'), 'nested', 'utf8');
+
+    const lockedScripts = path.join(destDir, 'scripts');
+    const fakeRename = (from, to) => {
+      if (from === destDir || from === lockedScripts) {
+        const err = new Error(`EBUSY: resource busy or locked, rename '${from}' -> '${to}'`);
+        /** @type {{ code?: string }} */ (err).code = 'EBUSY';
+        throw err;
+      }
+      fs.renameSync(from, to);
+    };
+
+    const actualBackup = backupExistingDirSafely(destDir, backupDir, fakeRename);
+    assert.equal(actualBackup, backupDir);
+    assert.equal(fs.readFileSync(path.join(backupDir, 'old-sentinel.txt'), 'utf8'), 'top');
+    assert.equal(fs.readFileSync(path.join(backupDir, 'scripts', 'legacy.txt'), 'utf8'), 'inner');
+    assert.equal(fs.readFileSync(path.join(backupDir, 'nested', 'sub.txt'), 'utf8'), 'nested');
+    assert.equal(fs.existsSync(path.join(destDir, 'old-sentinel.txt')), false);
+    assert.equal(fs.existsSync(path.join(destDir, 'scripts', 'legacy.txt')), false);
+    assert.equal(fs.existsSync(path.join(destDir, 'nested')), false);
   } finally {
     fs.rmSync(env.root, { recursive: true, force: true });
   }
