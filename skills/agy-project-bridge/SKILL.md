@@ -32,7 +32,7 @@ merging their workspaces or bloating `AGENTS.md` context budgets.
    `ConversationService/CreateConversation` (requires an explicit `model` tier
    or ID, or `dispatch_default_model` in `policy.json`). If Language Server
    connection variables are not exposed to MCP subprocesses, `bridge_dispatch`
-   queues the message and returns the exact `bridge_cli.py dispatch` command
+   queues the message and returns the exact `bridge_cli.mjs dispatch` command
    for `run_command`.
 7. **`bridge_status`**: Inspect store health, policy settings, unread counts,
    registered aliases, and recent audit log events.
@@ -71,7 +71,7 @@ directional overrides (`allow`, `inbox_only`, `deny`), `max_hops_per_thread`
 For terminal diagnostics or manual dispatch outside MCP, run:
 
 ```bash
-python3 ~/.gemini/config/plugins/agy-project-bridge/scripts/bridge_cli.py doctor
-python3 ~/.gemini/config/plugins/agy-project-bridge/scripts/bridge_cli.py projects
-python3 ~/.gemini/config/plugins/agy-project-bridge/scripts/bridge_cli.py inbox --status all
+node ~/.gemini/config/plugins/agy-project-bridge/scripts/bridge_cli.mjs doctor
+node ~/.gemini/config/plugins/agy-project-bridge/scripts/bridge_cli.mjs projects
+node ~/.gemini/config/plugins/agy-project-bridge/scripts/bridge_cli.mjs inbox --status all
 ```

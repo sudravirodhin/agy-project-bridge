@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "agy-project-bridge": {
-      "command": "python3",
+    "bridge": {
+      "command": "node",
       "args": [
-        "${PLUGIN_ROOT}/scripts/mcp_server.py"
+        "${PLUGIN_ROOT}/scripts/mcp_server.mjs"
       ]
     }
   }

@@ -1,6 +1,6 @@
 # `agy-project-bridge`
 
-Cross-platform, zero-dependency Python 3 Antigravity plugin for structured,
+Cross-platform, zero-dependency Node.js ESM (`>= 22.5`) Antigravity plugin for structured,
 policy-gated communication between isolated Antigravity projects.
 
 ## Features (Phase 1)
@@ -34,35 +34,38 @@ policy-gated communication between isolated Antigravity projects.
 
 ## Installation
 
-### Option 1 — Cross-Platform Installer (Recommended — Required on Windows)
+### Option 1 — Cross-Platform Installer (Recommended — Required with `nvm` / `fnm`)
 
-`mcp_config.json` and `hooks.json` in the repository invoke `python3`. On Windows (where `python` is standard and `python3` is typically absent), running `install.py --yes` adapts both files to `python` automatically, backs up any prior install without `rm`, initializes `policy.json` and `bridge.db`, and runs `agy plugin validate --strict`.
+`mcp_config.json` and `hooks.json` in the repository invoke `node` via `PATH`. If Node.js (`>= 22.5`, built-in `node:sqlite`) is managed via `nvm`/`fnm` and not on non-login system `PATH` when Antigravity spawns MCP or hook subprocesses, pass `--pin-node` (or `--node /path/to/node`) to write your resolved Node binary path cleanly into the installed configs while backing up any prior install without `rm`, initializing `policy.json` and `bridge.db`, and running `agy plugin validate --strict`.
 
 ```bash
 git clone https://github.com/sudravirodhin/agy-project-bridge.git
 cd agy-project-bridge
 
 # Preview plan (dry-run by default)
-python3 scripts/install.py    # or: python scripts/install.py (Windows)
+node scripts/install.mjs
 
 # Install plugin + initialize ~/.gemini/agy-project-bridge/
-python3 scripts/install.py --yes    # or: python scripts/install.py --yes (Windows)
+node scripts/install.mjs --yes
+
+# Or pin your active nvm/fnm Node executable into installed hooks/MCP configs:
+node scripts/install.mjs --pin-node --yes
 ```
 
-### Option 2 — Direct `agy plugin install` (Linux / macOS with `python3` on `PATH`)
+### Option 2 — Direct `agy plugin install` (Linux / macOS / Windows with `node >= 22.5` on `PATH`)
 
 ```bash
 agy plugin install https://github.com/sudravirodhin/agy-project-bridge
 ```
 
-> After installing via Option 2, the first MCP call or hook execution initializes `~/.gemini/agy-project-bridge/` (`policy.json` and `bridge.db`) automatically, or you can run `python3 ~/.gemini/config/plugins/agy-project-bridge/scripts/bridge_cli.py doctor` to verify immediately.
+> After installing via Option 2, the first MCP call or hook execution initializes `~/.gemini/agy-project-bridge/` (`policy.json` and `bridge.db`) automatically, or you can run `node ~/.gemini/config/plugins/agy-project-bridge/scripts/bridge_cli.mjs doctor` to verify immediately.
 
-`install.py --yes` steps:
+`install.mjs --yes` steps:
 1. Backs up any prior installation at `~/.gemini/config/plugins/agy-project-bridge`
    to `~/.gemini/config/plugins-backup/` (never deletes with `rm`).
 2. Copies plugin files into `~/.gemini/config/plugins/agy-project-bridge/`.
-3. Adapts `mcp_config.json` and `hooks.json` to `python3` (POSIX) or `python`
-   (Windows), or an explicit `--python` executable.
+3. Adapts `mcp_config.json` and `hooks.json` to `node` (default), `--node <cmd>`,
+   or `--pin-node` (`process.execPath`, quoted safely if the path has spaces).
 4. Initializes `~/.gemini/agy-project-bridge/` (`0700`), `policy.json` (`0600`,
    preserving existing rules), and `bridge.db` (`0600`).
 5. Runs `agy plugin validate --strict` if `agy` is available.
@@ -101,9 +104,11 @@ By default, `route_rules` initializes as `[]` (`default_action: "allow"`). You c
 ## Diagnostics & Tests
 
 ```bash
-python3 -m unittest discover -s tests -v
-python3 scripts/bridge_cli.py doctor
-agy plugin validate --strict .
+node --test tests/*.test.mjs
+node scripts/bridge_cli.mjs doctor
+node scripts/bridge_cli.mjs status
+agy plugin validate .
+agy plugin validate --strict ~/.gemini/config/plugins/agy-project-bridge
 ```
 
 ## Phase 2 Roadmap (Active Idle-Thread Wake-Up)
